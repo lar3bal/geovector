@@ -1,0 +1,42 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Геовектор | Заявки</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4ed;color:#173b33;font:16px/1.5 system-ui}header{background:#153e34;color:white;padding:16px 6%;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}strong.brand{font-size:23px;letter-spacing:1px}main{max-width:950px;margin:36px auto;padding:0 20px}h1{font-size:clamp(28px,5vw,47px);line-height:1.12;margin:12px 0 24px}button,select,input,textarea{font:inherit;border:1px solid #8da49a;border-radius:6px;padding:8px 12px}button{background:white;color:#174536;cursor:pointer}button.primary{background:#175645;color:white}button:hover{border-color:#182}article,form{background:white;padding:20px;margin:12px 0;border:1px solid #d5ded6;border-radius:10px}label{display:grid;gap:4px;margin:12px 0}textarea{min-height:70px}nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}.note{font-size:14px;color:#51655c}.badge{background:#e2eee7;padding:3px 9px;border-radius:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}h2,h3{margin:0 0 8px}input,textarea{max-width:100%}article{overflow-wrap:anywhere}
+</style><header><strong class="brand">ГЕОВЕКТОР</strong><label>Демонстрационная роль <select id="role"><option>Заказчик</option><option>Менеджер</option><option>Администратор</option></select></label></header><main><nav id="nav"></nav><section id="screen"></section></main>
+<script>
+const services=[['Сопровождение буровых работ','Оценка задачи, описание и опробование керна на участке.'],['Проект геологоразведочных работ','Подготовка проекта с учётом стадии изучения участка.'],['Подсчёт запасов','Обработка исходных данных и геологическое моделирование.']];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const role=document.querySelector('#role'),screen=document.querySelector('#screen'),nav=document.querySelector('#nav');
+let data={requests:[],hidden:[]};try{data=JSON.parse(localStorage.getItem('gv-practice-v1'))||data}catch{}
+function save(){try{localStorage.setItem('gv-practice-v1',JSON.stringify(data))}catch{}}
+let page='catalog',idx=0,id=0;
+const btn=(label,action,n='',primary=false)=>'<button type="button" class="'+(primary?'primary':'')+'" data-act="'+action+'" data-n="'+n+'">'+label+'</button>';
+function render(){
+ const client=role.value==='Заказчик',admin=role.value==='Администратор',r=data.requests.find(x=>x.id===id);
+ nav.innerHTML=btn('Каталог','catalog')+btn(client?'Мои заявки':'Журнал заявок','list')+(admin?btn('Управление услугами','manage'):'');
+ let html='';
+ if(page==='catalog')html='<h1>Геологоразведочные услуги</h1><p>Выберите направление работ, чтобы обсудить свой участок со специалистом.</p><div class="grid">'+services.map((s,i)=>data.hidden.includes(i)?'':'<article><h2>'+s[0]+'</h2><p>'+s[1]+'</p>'+btn('Подробнее','service',i)+'</article>').join('')+'</div>';
+ if(page==='service')html='<h1>'+services[idx][0]+'</h1><p>'+services[idx][1]+'</p><p>Для оценки стоимости укажите расположение участка и цель работ. Сотрудник уточнит сроки и подготовит предложение.</p>'+(client?btn('Оформить заявку','apply',idx,true):'');
+ if(page==='apply')html='<h1>Новая заявка</h1><form data-kind="new"><h2>'+services[idx][0]+'</h2><label>Организация<input name="org" required></label><label>Контактное лицо<input name="person" required></label><label>Электронная почта<input type="email" name="email" required></label><label>Расположение участка и задача<textarea name="object" required></textarea></label><label>Схема участка (по желанию)<input type="file" name="attachment"></label>'+btn('Убрать вложение','clear')+'<p class="note">Используйте вымышленные данные. В макете сохраняется только имя файла.</p><button class="primary">Отправить заявку</button></form>';
+ if(page==='sent')html='<h1>Заявка № '+id+' принята</h1><p>Статус: Новая. Ответ сотрудника появится в карточке заявки.</p>'+btn('Открыть заявку','detail',id,true);
+ if(page==='list')html='<h1>'+(client?'Мои заявки':'Журнал заявок')+'</h1>'+(data.requests.length?data.requests.slice().reverse().map(x=>'<article><span class="badge">'+esc(x.status)+'</span><h2>№ '+x.id+' · '+services[x.service][0]+'</h2><p>'+esc(x.org)+' · '+esc(x.date)+'</p>'+btn('Открыть','detail',x.id)+'</article>').join(''):'<p>Заявок пока нет. Создайте первую заявку в роли заказчика.</p>');
+ if(page==='detail'&&r){html='<h1>Заявка № '+r.id+'</h1><span class="badge">'+esc(r.status)+'</span><article><h2>'+services[r.service][0]+'</h2><p>'+esc(r.org)+' · '+esc(r.person)+' · '+esc(r.email)+'</p><p>'+esc(r.object)+'</p><p>Вложение: '+esc(r.file||'нет')+'</p></article><article><h2>История обращения</h2>'+r.log.map(m=>'<p>'+esc(m)+'</p>').join('')+'</article>';
+ if(!client&&r.status==='Новая')html+=btn('Взять в обработку','take',id,true);
+ if(!client&&r.status==='В обработке')html+='<form data-kind="ask"><label>Вопрос заказчику<textarea name="msg" required></textarea></label><button>Запросить уточнение</button></form><form data-kind="offer"><h2>Коммерческое предложение</h2><label>Стоимость, руб.<input name="price" type="number" min="1" required></label><label>Срок выполнения, дней<input name="days" type="number" min="1" required></label><button class="primary">Направить предложение</button></form>';
+ if(client&&r.status==='Требуются уточнения')html+='<form data-kind="reply"><label>Ответ специалисту<textarea name="msg" required></textarea></label><button>Отправить ответ</button></form>';
+ if(client&&r.status==='Подготовлено предложение')html+=btn('Согласовать условия','accept',id,true)+' '+btn('Запросить пересмотр','revise',id);
+ if(!client&&r.status==='В работе')html+=btn('Закрыть заявку','close',id);}
+ if(page==='manage'&&admin)html='<h1>Управление услугами</h1>'+services.map((s,i)=>'<article><h2>'+s[0]+'</h2>'+btn(data.hidden.includes(i)?'Вернуть в каталог':'Скрыть из каталога','toggle',i)+'</article>').join('');
+ screen.innerHTML=html;
+ if(page==='apply')screen.querySelector('[name=org]').focus();
+}
+function update(status,message){let r=data.requests.find(x=>x.id===id);r.status=status;r.log.push(message);save();render()}
+document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(!b)return;e.preventDefault();let a=b.dataset.act,n=Number(b.dataset.n);if(a==='clear'){b.form.attachment.value='';return}if(a==='toggle'){data.hidden=data.hidden.includes(n)?data.hidden.filter(x=>x!==n):[...data.hidden,n];save();return render()}let changes={take:['В обработке','Менеджер принял заявку.'],accept:['В работе','Заказчик согласовал предложение.'],revise:['В обработке','Заказчик запросил пересмотр предложения.'],close:['Закрыта','Менеджер закрыл заявку.']};if(changes[a])return update(...changes[a]);if(a==='service'||a==='apply')idx=n;if(a==='detail')id=n;page=a;render()});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
+ for(const field of f.querySelectorAll('input[required], textarea[required]')){
+   field.value=field.value.trim();
+ }
+ if(!f.reportValidity())return;
+ const v=Object.fromEntries(new FormData(f));
+ switch(f.dataset.kind){case 'new':id=data.requests.reduce((m,r)=>Math.max(m,r.id),1000)+1;data.requests.push({id,service:idx,date:new Date().toLocaleDateString('ru'),org:v.org,person:v.person,email:v.email,object:v.object,file:v.attachment.name,status:'Новая',log:['Заявка зарегистрирована.']});save();page='sent';render();break;case 'ask':update('Требуются уточнения','Менеджер: '+v.msg);break;case 'reply':update('В обработке','Заказчик: '+v.msg);break;case 'offer':update('Подготовлено предложение','Предложение: '+v.price+' руб., срок выполнения: '+v.days+' дн.');break}});
+role.onchange=()=>{page=role.value==='Заказчик'?'catalog':'list';render()};render();
+</script></html>
